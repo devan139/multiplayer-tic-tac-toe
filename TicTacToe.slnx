@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/Server/">
+    <Project Path="Server/TicTacToe.Server.Tests/TicTacToe.Server.Tests.csproj" />
+    <Project Path="Server/TicTacToe.Server/TicTacToe.Server.csproj" />
+  </Folder>
+</Solution>
