@@ -25,6 +25,14 @@ namespace TicTacToe.Persistence
             PlayerSymbol = playerSymbol;
         }
 
+        public static void ClearMatchSession()
+        {
+            JoinCode = string.Empty;
+            PlayerToken = string.Empty;
+            PlayerSymbol = string.Empty;
+            // Keeps PlayerName so user doesn't need to retype it when playing again
+        }
+
         public static void Clear()
         {
             JoinCode = string.Empty;

@@ -24,6 +24,14 @@ namespace TicTacToe.Controllers
         private readonly GameApiService _gameApi = GameApiService.Instance;
         private Coroutine _loadingAnimationCoroutine;
 
+        private void Start()
+        {
+            if (!string.IsNullOrWhiteSpace(PlayerSession.PlayerName) && playerNameInput != null)
+            {
+                playerNameInput.text = PlayerSession.PlayerName;
+            }
+        }
+
         public async void CreateGame()
         {
             statusText.text = string.Empty;

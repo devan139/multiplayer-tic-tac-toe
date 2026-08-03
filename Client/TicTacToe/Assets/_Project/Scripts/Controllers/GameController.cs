@@ -1,6 +1,8 @@
 using System.Collections;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 using TicTacToe.Networking;
 using TicTacToe.Persistence;
 using TicTacToe.Models;
@@ -15,6 +17,11 @@ namespace TicTacToe.Controllers
         [SerializeField] private TMP_Text turnText;
         [SerializeField] private TMP_Text statusText;
 
+        [Header("Game Over UI")]
+        [SerializeField] private GameObject gameOverPanel;
+        [SerializeField] private Button playAgainButton;
+        [SerializeField] private Button exitButton;
+
         [Header("Board")]
         [SerializeField] private BoardCell[] boardCells;
 
@@ -22,6 +29,7 @@ namespace TicTacToe.Controllers
 
         private int _lastVersion = -1;
         private Coroutine _gameLoopCoroutine;
+        private bool _isGameOverUIExecuting = false;
 
         private void Start()
         {
@@ -34,6 +42,7 @@ namespace TicTacToe.Controllers
 
             playerInfoText.text = $"You are: <B>{PlayerSession.PlayerSymbol}</B>";
 
+            ShowGameOverUI(false);
             InitializeBoard();
 
             _gameLoopCoroutine = StartCoroutine(GameLoop());
@@ -117,6 +126,13 @@ namespace TicTacToe.Controllers
                 }
 
                 SetBoardInteractable(false);
+
+                if (!_isGameOverUIExecuting)
+                {
+                    _isGameOverUIExecuting = true;
+                    StartCoroutine(ShowGameOverUIDelayed(1.25f));
+                }
+
                 return;
             }
 
@@ -132,6 +148,12 @@ namespace TicTacToe.Controllers
             }
 
             UpdateBoardInteraction(game, isMyTurn);
+        }
+
+        private IEnumerator ShowGameOverUIDelayed(float delaySeconds)
+        {
+            yield return new WaitForSeconds(delaySeconds);
+            ShowGameOverUI(true);
         }
 
         private void UpdateBoard(GameDto game)
@@ -159,6 +181,28 @@ namespace TicTacToe.Controllers
             {
                 cell.SetInteractable(interactable);
             }
+        }
+
+        private void ShowGameOverUI(bool show)
+        {
+            if (gameOverPanel != null) gameOverPanel.SetActive(show);
+            if (playAgainButton != null) playAgainButton.gameObject.SetActive(show);
+            if (exitButton != null) exitButton.gameObject.SetActive(show);
+        }
+
+        public void PlayAgain()
+        {
+            PlayerSession.ClearMatchSession();
+            SceneManager.LoadScene("MainMenu");
+        }
+
+        public void ExitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         public async void OnCellClicked(int cellIndex)
