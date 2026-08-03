@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -93,7 +94,9 @@ namespace TicTacToe.Controllers
                     response.Player.Name,
                     response.Player.Symbol);
 
-                SceneManager.LoadScene("Lobby");
+                await Task.Delay(400);
+
+                SceneManager.LoadScene("Game");
             }
             catch (Exception ex)
             {
