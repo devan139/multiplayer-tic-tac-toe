@@ -1,129 +1,190 @@
-# High-Level Design Document (HLD) - TicTacToe System
+# High-Level Design (HLD)
 
-## 1. System Overview
+# Multiplayer Tic Tac Toe
 
-The **TicTacToe System** is a real-time, online multiplayer game platform consisting of a cross-platform client (built with Unity) and a scalable, server-authoritative backend (built with .NET / C# Clean Architecture).
+## 1. Overview
 
-The system supports player authentication, matchmaking, real-time turn-based gameplay, move validation, game outcome evaluation, and persistent leaderboard tracking.
+This project is a **server-authoritative multiplayer Tic Tac Toe** application consisting of two major components:
+
+- **Unity Client**
+- **ASP.NET Core Web API Backend**
+
+The backend owns the complete game state and validates every player action. The Unity client is responsible only for user interaction and rendering the authoritative state returned by the server.
 
 ---
 
-## 2. Architecture & System Topology
-
-### 2.1 High-Level Architecture Diagram
+# 2. High-Level Architecture
 
 ```mermaid
-graph TD
-    subgraph Client ["Unity Client (Presentation & Local State)"]
-        UI["UI Layer / Views"]
-        NetClient["SignalR / WebClient Layer"]
-        LocalState["Local Board & Game State"]
-    end
+flowchart LR
 
-    subgraph Backend ["Server (.NET Clean Architecture)"]
-        API["API Layer (REST Controllers / SignalR Hub)"]
-        App["Application Layer (CQRS / Use Cases)"]
-        Domain["Domain Layer (Entities / Win Engine / Rules)"]
-        Infra["Infrastructure Layer (EF Core / Persistence / PubSub)"]
-    end
+subgraph Client
+A[Unity Client A]
+B[Unity Client B]
+end
 
-    subgraph External ["Data & Storage"]
-        DB[("Database (PostgreSQL / SQL Server)")]
-        Cache[("Redis (Matchmaking & Session Cache)")]
-    end
+subgraph Server
+C[ASP.NET Core Web API]
+D[Game Service]
+E[(In-Memory Repository)]
+end
 
-    UI --> LocalState
-    LocalState --> NetClient
-    NetClient <-->|WebSockets / SignalR| API
-    NetClient -->|HTTPS REST API| API
-    API --> App
-    App --> Domain
-    App --> Infra
-    Infra --> DB
-    Infra --> Cache
+A -->|REST APIs| C
+B -->|REST APIs| C
+
+C --> D
+D --> E
 ```
-
-### 2.2 System Components
-
-1. **Client (Unity Frontend)**:
-   - Built using Unity (URP).
-   - Responsible for rendering 2D/3D board graphics, playing animations/audio, managing user inputs, and maintaining UI state.
-   - Communicates with the backend via REST (for auth/stats) and SignalR WebSockets (for active game events).
-
-2. **Server (.NET Clean Architecture)**:
-   - **API Layer**: Exposes RESTful endpoints and SignalR Hubs (`GameHub`, `MatchmakingHub`). Handles authentication middleware.
-   - **Application Layer**: Encapsulates CQRS commands/queries, orchestrating gameplay actions, matchmaking requests, and state updates.
-   - **Domain Layer**: Pure business logic containing rich domain entities (`Game`, `Board`, `Player`), move validation rules, and win-condition algorithms. Independent of frameworks.
-   - **Infrastructure Layer**: Database persistence via Entity Framework Core, cache access (Redis), and external messaging/notifications.
 
 ---
 
-## 3. Core Workflows & Use Cases
+# 3. System Components
 
-### 3.1 Matchmaking & Game Setup Flow
+## Unity Client
+
+Responsibilities:
+
+- Main Menu UI
+- Lobby UI
+- Game UI
+- Player input
+- REST API communication
+- Polling backend for state updates
+- Rendering board state
+
+The client never performs game rule validation or modifies the board directly.
+
+---
+
+## ASP.NET Core Backend
+
+Responsibilities:
+
+- Create game sessions
+- Join existing games
+- Validate moves
+- Maintain authoritative board state
+- Detect wins and draws
+- Manage player turns
+- Return updated game state
+
+---
+
+## In-Memory Repository
+
+Responsibilities:
+
+- Store active game sessions
+- Retrieve games using Join Code
+- Support concurrent requests safely
+
+Implementation:
+
+- ConcurrentDictionary
+
+---
+
+# 4. Multiplayer Flow
 
 ```mermaid
 sequenceDiagram
-    autonumber
-    actor P1 as Player 1 (Client)
-    actor P2 as Player 2 (Client)
-    participant Hub as SignalR MatchmakingHub
-    participant App as Application Service
-    participant Cache as Redis Queue
 
-    P1->>Hub: JoinMatchmakingQueue()
-    Hub->>Cache: Add Player 1 to Queue
-    P2->>Hub: JoinMatchmakingQueue()
-    Hub->>Cache: Add Player 2 to Queue
-    App->>Cache: Evaluate Matchmaking Pair
-    Cache-->>App: Match Found (P1, P2)
-    App->>App: Create Game Instance (ID: G101)
-    App-->>Hub: Broadcast Game Created (G101)
-    Hub-->>P1: MatchFound (GameID: G101, Symbol: X)
-    Hub-->>P2: MatchFound (GameID: G101, Symbol: O)
-```
+participant PX as Player X
+participant Server
+participant PO as Player O
 
-### 3.2 Real-time Turn Execution Flow
+PX->>Server: Create Game
+Server-->>PX: Join Code
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor PlayerX as Player X
-    participant Server as GameHub / Application
-    participant Domain as Game Domain Entity
-    actor PlayerO as Player O
+PO->>Server: Join Game
+Server-->>PO: Game State
 
-    PlayerX->>Server: SendMove(GameID, Row: 1, Col: 1)
-    Server->>Domain: Execute Move (PlayerX, 1, 1)
-    Domain->>Domain: Validate Move & Check Win Condition
-    alt Move Valid
-        Domain-->>Server: Move Accepted, Next Turn: Player O
-        Server-->>PlayerX: MoveConfirmed(1, 1)
-        Server-->>PlayerO: OpponentMoved(1, 1, NextTurn: Player O)
-    else Move Invalid
-        Domain-->>Server: Invalid Move Error
-        Server-->>PlayerX: MoveRejected(Reason)
-    end
+loop Every 750 ms
+
+PX->>Server: Get Game State
+Server-->>PX: Updated State
+
+PO->>Server: Get Game State
+Server-->>PO: Updated State
+
+end
+
+PX->>Server: Make Move
+
+Server->>Server: Validate Move
+Server->>Server: Update Board
+Server->>Server: Check Win/Draw
+
+Server-->>PX: Updated State
+Server-->>PO: Updated State
 ```
 
 ---
 
-## 4. Key Non-Functional Requirements
+# 5. Networking Strategy
 
-| Metric / Requirement | Target / Strategy |
-| :--- | :--- |
-| **Authority** | 100% Server-Authoritative to prevent client spoofing/cheating. |
-| **Real-time Latency** | Sub-100ms round-trip latency for move propagation via WebSockets. |
-| **Scalability** | Stateless server nodes behind a load balancer; Redis Backplane for SignalR scale-out. |
-| **Security** | JWT-based authentication, TLS encrypted communication, sanitized inputs. |
-| **Resilience** | Automatic turn timers (e.g., 30s limit per move) to handle disconnected players. |
+Communication between the Unity client and backend uses **REST APIs**.
+
+To synchronize multiplayer state, each client polls the backend every **750 milliseconds**.
+
+This approach was selected because:
+
+- Tic Tac Toe is turn-based.
+- Maximum of nine meaningful moves.
+- Very small payload sizes.
+- Simpler implementation than persistent WebSocket connections.
+- Easy to debug and maintain.
 
 ---
 
-## 5. Technology Stack Summary
+# 6. Server Authoritative Design
 
-- **Client**: Unity (C#), SignalR Client SDK, UniTask / C# Async.
-- **Backend Framework**: .NET 10 Web API, SignalR, Entity Framework Core.
-- **Database**: PostgreSQL / SQL Server for user statistics and match logs.
-- **Caching & State**: Redis for active matchmaking queues and SignalR backplane.
-- **Testing**: xUnit, FluentAssertions, Moq.
+The backend is the only component allowed to modify game state.
+
+For each move, the Unity client sends only:
+
+- Player Token
+- Cell Index
+
+The backend validates:
+
+- Game exists
+- Player belongs to the game
+- Game is active
+- Correct player's turn
+- Target cell is empty
+
+Only after successful validation does the backend:
+
+- Update board state
+- Detect win or draw
+- Rotate turns
+- Return the updated authoritative state
+
+---
+
+# 7. Design Principles
+
+The project follows these architectural principles:
+
+- Separation of Concerns
+- Single Responsibility Principle
+- Backend Authoritative Multiplayer
+- DTO-based API Contracts
+- Thread-safe Repository
+- Stateless REST Communication
+- Maintainable Layered Architecture
+
+---
+
+# 8. Future Enhancements
+
+Possible future improvements include:
+
+- SignalR/WebSocket communication
+- Persistent database storage
+- Player authentication
+- Match history
+- Spectator mode
+- Matchmaking
+- Docker deployment
