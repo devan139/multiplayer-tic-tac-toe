@@ -1,37 +1,91 @@
 # Multiplayer Tic Tac Toe
 
-A server-authoritative multiplayer Tic Tac Toe game built using **Unity 6** and **ASP.NET Core Web API**.
+A **server-authoritative multiplayer Tic Tac Toe** game built using **Unity 6.3 LTS** and **ASP.NET Core Web API**.
 
-This project was developed as part of a Technical Lead coding assignment, with a focus on clean architecture, maintainability, and backend-authoritative multiplayer design.
+This project was developed as part of a Technical Lead coding assignment, focusing on clean architecture, maintainability, and backend-authoritative multiplayer design.
 
-Unlike peer-to-peer implementations, all game rules and state transitions are handled exclusively by the backend. The Unity client acts only as a presentation layer, sending player actions (Create Game, Join Game, Make Move) while rendering the authoritative state returned by the server.
-
----
-
-## 1. Project Overview
-
-Multiplayer Tic Tac Toe is a 2-player real-time turn-based game where players can create game rooms, share a 6-character join code, and compete against each other over HTTP.
-
-- **Backend-Authoritative**: The server controls game creation, player assignment, move validation, win/draw detection, and turn rotation.
-- **Client Presentation Layer**: The Unity client relies on reactive polling and server state DTOs to drive UI views.
+Unlike peer-to-peer implementations, **the backend is the single source of truth**. The Unity client only sends player intentions (Create Game, Join Game, Make Move) and renders the authoritative game state returned by the server.
 
 ---
 
-## 2. Demo
+# 🎥 Demo
 
-1. Player X creates a game.
-2. Player O joins using the join code.
-3. Both players enter the lobby.
-4. Game starts automatically.
-5. Moves synchronize between clients.
-6. Server validates every move.
-7. Win/Draw is detected by the backend.
+**Demo Video**
+
+[Watch Demo Video](https://drive.google.com/file/d/1Z3yFWRps4co-HxKpjvnifCeTj05U3pua/view?usp=drive_link)
 
 ---
 
-## 3. Technology Stack
+# Project Overview
 
-### Client
+Multiplayer Tic Tac Toe is a two-player turn-based game where players can create game rooms, share a six-character join code, and play against each other over HTTP.
+
+### Design Highlights
+
+- Backend is the single source of truth.
+- Unity never computes game outcomes.
+- Client sends only player intentions.
+- REST + Polling chosen intentionally for a turn-based game.
+- Clean separation between Presentation, Networking, Domain, and Services.
+- Thread-safe in-memory game management.
+
+---
+
+# Features
+
+### Multiplayer
+
+- Server-authoritative multiplayer gameplay
+- Create and join games using a six-character join code
+- Copy Join Code functionality
+- Automatic game start once the second player joins
+- Direct Game Scene transition for Player O (no unnecessary Lobby screen)
+
+### Gameplay
+
+- Backend move validation
+- Win and draw detection
+- Version-based board synchronization
+- Real-time state updates through REST polling (750 ms)
+
+### User Experience
+
+- Animated loading indicators
+- Friendly error messages
+- Double-click and spam protection
+- Game Over panel with delayed popup
+- Play Again functionality
+- Exit Game functionality
+- Player name persistence across matches
+
+### Backend
+
+- Thread-safe in-memory repository
+- Structured logging
+- Global exception handling
+- DTO-based API contracts
+
+---
+
+# Screenshots
+
+## Main Menu
+
+![Main Menu](Screenshots/MainMenu.png)
+
+## Lobby
+
+![Lobby](Screenshots/Lobby.png)
+
+## Gameplay
+
+![Gameplay](Screenshots/Gameplay.png)
+
+---
+
+# Technology Stack
+
+## Client
 
 - Unity 6.3 LTS
 - C#
@@ -39,20 +93,20 @@ Multiplayer Tic Tac Toe is a 2-player real-time turn-based game where players ca
 - UnityWebRequest
 - Newtonsoft.Json
 
-### Server
+## Server
 
-- ASP.NET Core Web API (.NET 10)
+- ASP.NET Core Web API
 - REST APIs
 - ConcurrentDictionary (In-Memory Repository)
 
-### Communication
+## Communication
 
 - HTTP REST
-- Client-side polling (750 ms)
+- Client-side Polling (750 ms)
 
 ---
 
-## 4. Architecture
+# Architecture
 
 ```mermaid
 flowchart LR
@@ -63,188 +117,186 @@ B[Unity Client B]
 A -->|REST| S[ASP.NET Core Backend]
 B -->|REST| S
 
-S --> G[Authoritative Game State]
+S --> GS[Game Service]
+
+GS --> R[(Authoritative Game State)]
 ```
 
 ---
 
-## 5. Why REST + Polling?
+# Why REST + Polling?
 
 The assignment allowed REST APIs, WebSockets, Server-Sent Events, or polling.
 
-For this project, REST with client-side polling was selected because Tic Tac Toe is a turn-based game with:
+REST with client-side polling was selected because Tic Tac Toe is a turn-based game with:
 
 - Two players
-- Maximum of nine moves
+- Maximum of nine meaningful moves
 - Small payload sizes
 - Low update frequency
 
-Polling every 750 ms provides a simple, reliable solution without introducing the additional complexity of persistent WebSocket connections.
+Polling every **750 ms** provides a simple and reliable synchronization mechanism without introducing the additional complexity of persistent WebSocket connections.
 
-For a fast-paced real-time multiplayer game, WebSockets or UDP would be the preferred choice.
-
----
-
-## 6. Server Authoritative Design
-
-To prevent cheating and desynchronization:
-- The client cannot mutate the board state locally.
-- Clicking a cell sends `MakeMoveRequest(playerToken, cellIndex)` to the backend.
-- The server verifies:
-  1. Does the game exist?
-  2. Is the game status `InProgress`?
-  3. Does the request token match `CurrentTurn` player?
-  4. Is the target cell empty?
-- Only after successful validation does the server update the board, increment `Version`, evaluate win/draw conditions, and rotate turns.
+For a fast-paced multiplayer game, WebSockets or UDP-based networking would be more appropriate.
 
 ---
 
-## 7. Features
+# Server-Authoritative Design
 
-- **Server-Authoritative Gameplay**: All game state changes are validated and applied on the server.
-- **6-Character Join Code**: Easy room sharing with one-click clipboard copying.
-- **Turn-Based REST Polling**: Optimized polling with version-based diffing (`game.Version`).
-- **Strict Backend Move Validation**: Rejects out-of-turn moves, occupied cell selection, and invalid tokens.
-- **Constant Time Win/Draw Detection**: Server evaluates win conditions in $O(1)$ constant time.
-- **State-Driven UI**: Dynamic status indicators and color feedback:
-  - 🟩 **Green** → Your Turn
-  - 🟧 **Orange** → Opponent's Turn
-  - 🟦 **Blue** → You Win!
-  - 🟥 **Red** → You Lose!
-- **Session Persistence**: `PlayerSession` securely tracks player tokens, join codes, and symbols across Unity scene loads.
-- **Thread-Safe Repository**: Concurrent in-memory game state management on the backend.
-- **User-Friendly Error Handling**: Friendly client-side messages for invalid join codes, out-of-turn attempts, or server connection drops.
-- **Double-Click & Spam Protection**: Automatically locks UI buttons during pending HTTP requests.
+The backend owns all game rules and state transitions.
+
+The Unity client never modifies the board directly.
+
+For every move, the client only sends:
+
+- Player Token
+- Cell Index
+
+The backend validates:
+
+- Game exists
+- Player belongs to the game
+- Game is in progress
+- Correct player's turn
+- Cell is empty
+- Move is valid
+
+Only then does the backend:
+
+- Update the board
+- Increment the game version
+- Detect win or draw
+- Switch turns
+- Return the updated authoritative state
+
+The Unity client simply renders the returned state.
 
 ---
 
-## 8. Project Structure
+# Project Structure
 
-```
+```text
 TicTacToe/
+│
 ├── Client/
-│   └── TicTacToe/                 # Unity Client Project
+│   └── TicTacToe/
 │       └── Assets/_Project/
-│           └── Scripts/
-│               ├── Controllers/   # GameController, LobbyController, MainMenuController
-│               ├── Models/        # DTOs (GameDto, PlayerDto, MakeMoveRequest, etc.)
-│               ├── Networking/    # ApiClient, ApiConfig, ApiRoutes, GameApiService
-│               ├── Persistence/   # PlayerSession
-│               └── UI/            # BoardCell & UI components
+│           ├── Controllers/
+│           ├── Models/
+│           ├── Networking/
+│           ├── Persistence/
+│           └── UI/
 │
 ├── Server/
-│   └── TicTacToe.Server/          # ASP.NET Core Web API Backend
-│       ├── Controllers/           # REST Controllers
-│       ├── Domain/                # Game, Board, Player, GameStatus, WinEvaluator
-│       ├── DTOs/                  # Request & Response DTOs
-│       └── Services/              # GameService & Repository
+│   └── TicTacToe.Server/
+│       ├── Controllers/
+│       ├── Domain/
+│       ├── DTOs/
+│       ├── Repositories/
+│       └── Services/
 │
-├── Docs/                          # Architecture Documents
-│   ├── HLD.md                     # High-Level Design Specification
-│   └── LLD.md                     # Low-Level Design Specification
+├── Docs/
+│   ├── HLD.md
+│   └── LLD.md
 │
-├── Builds/                        # Standalone Builds
-│   └── Windows/
+├── Screenshots/
 │
-├── Screenshots/                   # UI Mockups & Screenshots
-│   ├── MainMenu.png
-│   ├── Lobby.png
-│   └── Gameplay.png
-│
-├── .gitignore                     # Unity & .NET Git Ignore Rules
-├── LICENSE                        # MIT License
-└── README.md
+├── README.md
+├── LICENSE
+└── .gitignore
 ```
 
 ---
 
-## 9. Backend API Specification
+# Backend API
 
-| Method | Endpoint | Description | Request Payload | Response Payload |
-|---|---|---|---|---|
-| `POST` | `/api/games` | Creates a new game session | `{ "playerName": "Alice" }` | `{ "game": GameDto, "player": PlayerDto }` |
-| `POST` | `/api/games/{joinCode}/join` | Joins an existing game session | `{ "playerName": "Bob" }` | `{ "game": GameDto, "player": PlayerDto }` |
-| `GET` | `/api/games/{joinCode}` | Fetches current game state | *None* | `GameDto` |
-| `POST` | `/api/games/{joinCode}/move` | Executes a move on the board | `{ "playerToken": "...", "cellIndex": 4 }` | `GameDto` |
+| Method | Endpoint | Description |
+|----------|-------------------------------|----------------|
+| POST | `/api/games` | Create Game |
+| POST | `/api/games/{joinCode}/join` | Join Game |
+| GET | `/api/games/{joinCode}` | Get Current Game State |
+| POST | `/api/games/{joinCode}/move` | Submit Player Move |
 
 ---
 
-## 10. Running the Project
+# Running the Project
 
-### Option A: Run Backend API
-
-Prerequisites: [.NET 8.0 SDK / .NET 10.0 SDK](https://dotnet.microsoft.com/)
+## Backend
 
 ```bash
 cd Server/TicTacToe.Server
 dotnet run
 ```
-The API server starts listening at `http://localhost:5000`.
 
-### Option B: Run Unity Client
+The backend starts on:
 
-Prerequisites: **Unity 6 (or Unity 2022.3 LTS+)**
-
-1. Open **Unity Hub** and click **Add**.
-2. Select the `Client/TicTacToe` folder.
-3. Open the project and navigate to `Assets/_Project/Scenes/MainMenu.unity`.
-4. Press **Play** in Unity Editor.
+```
+http://localhost:5000
+```
 
 ---
 
-## 11. Testing Multiplayer Locally
+## Unity Client
 
-To test two clients locally:
-1. Build a Standalone Windows Executable in Unity (**File ➔ Build Settings ➔ Build** to `Builds/Windows/`).
-2. Run one instance via the Standalone Windows Executable (Player 1).
-3. Run the second instance inside the **Unity Editor** (Player 2).
-4. Player 1 creates a game and copies the Join Code.
-5. Player 2 enters the Join Code and joins.
-6. Observe real-time turn synchronization and state rendering across both windows!
+1. Open Unity Hub.
+2. Open `Client/TicTacToe`.
+3. Open `Assets/_Project/Scenes/MainMenu`.
+4. Press **Play**.
 
 ---
 
-## 12. Screenshots
+# Testing Multiplayer
 
-### Main Menu
-
-![Main Menu](Screenshots/MainMenu.png)
-
-### Lobby
-
-![Lobby](Screenshots/Lobby.png)
-
-### Gameplay
-
-![Gameplay](Screenshots/Gameplay.png)
+1. Start the backend.
+2. Run one client from the Unity Editor.
+3. Run another client using the Windows Build.
+4. Player X creates a game.
+5. Player O joins using the Join Code.
+6. Player X waits in the Lobby while Player O transitions directly to the Game scene.
+7. Play until a win or draw is reached.
+8. Use **Play Again** to start a new match while retaining the player's name.
 
 ---
 
-## 13. Validation & Error Handling
+# Validation & Error Handling
 
-- **Deserialized Error Banners**: Backend JSON error objects (`{ "message": "It is not your turn." }`) are deserialized by `ApiClient` into clean, human-readable exception messages.
-- **Button Locking**: Buttons (`CreateGame`, `JoinGame`, `BoardCell`) disable themselves while network requests are in-flight to prevent spam or duplicate submissions.
-- **Coroutine Safety**: All polling and loading animation coroutines are cancelled in `OnDestroy()` to prevent memory leaks during scene transitions.
+The backend validates every player action before updating the game state.
 
----
+Validation includes:
 
-## 14. Future Improvements
+- Invalid Join Codes
+- Invalid Player Tokens
+- Incorrect Turn
+- Occupied Cells
+- Invalid Cell Index
+- Finished Games
 
-- **SignalR Real-Time Push**: Upgrade from HTTP REST polling to SignalR WebSockets for instant push events.
-- **Database Persistence**: Integrate PostgreSQL / Entity Framework Core for match history & leaderboards.
-- **Matchmaking Queue**: Add random automated matchmaking for players without join codes.
-- **Reconnection Logic**: Allow players to reconnect if their internet drops mid-match.
-
----
-
-## 15. Assumptions
-
-- Server listens locally at `http://localhost:5000` (configurable in `ApiConfig.cs`).
-- Maximum of 2 players per match (`Player X` host, `Player O` guest).
-- `Player X` always moves first.
+The client displays user-friendly messages returned by the backend and disables interactive UI during pending network requests to prevent duplicate submissions.
 
 ---
 
-## License
+# Future Improvements
 
-This project is open-source and licensed under the [MIT License](file:///d:/TicTacToe/LICENSE).
+- WebSocket / SignalR support
+- Database persistence
+- Match history
+- Player authentication
+- Matchmaking
+- Spectator mode
+- Reconnection support
+- Docker deployment
+
+---
+
+# Assumptions
+
+- Maximum of two players per match
+- Player X always starts first
+- Backend uses in-memory storage
+- Backend and clients run on the same local network during development
+
+---
+
+# License
+
+This project is licensed under the MIT License.
